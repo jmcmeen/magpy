@@ -6,13 +6,16 @@ mutable state a functional library cannot hold. This document records the
 architecture and the empirical findings that justify it. It is the source of
 truth for the rebuild; `CLAUDE.md` is the short version.
 
-## The shape of bioamla 0.2.0 (why the architecture is what it is)
+## The shape of bioamla (why the architecture is what it is)
 
 bioamla is an almost entirely **functional, stateless** library. Its public API
 is pure functions over `(numpy array, sample_rate)` or file paths, returning
 dataclasses (`AudioData`, `AudioAnalysis`, `AcousticIndices`, `Detection`,
-`Annotation`, `AnnotationSet`, …). There is **no session/controller/project
-object** to hold. Three consequences drive the design:
+`Annotation`, `AnnotationSet`, …). There is **no session or controller object**
+to hold. (This was written against 0.2.0 and still holds for 0.5, which MagPy
+requires. 0.5 adds `bioamla.workspace`, an on-disk project format, `.bioamla/`;
+it holds files and run history, not the interactive state below.) Three
+consequences drive the design:
 
 1. **All mutable state lives in MagPy.** "The file the user is editing", the
    current selection, view settings — bioamla won't track these, so MagPy needs
@@ -61,21 +64,23 @@ do not leak past the services seam — services return MagPy-owned DTOs
 (`LoadedAudio`, `SpectrogramImage`, …). This is what lets bioamla move without
 the UI noticing.
 
-## Verified findings (measured against bioamla 0.2.0, not assumed)
+## Verified findings (measured, not assumed)
 
-These were measured before the seam was designed; re-verify if bioamla changes.
+These were first measured against bioamla 0.2.0, before the seam was designed,
+and re-measured against 0.5.3 (Python 3.13, Apple Silicon) when MagPy moved to
+bioamla 0.5. Re-verify when bioamla changes.
 
 | Finding | Measurement | Design consequence |
 |---|---|---|
-| STFT is fast at steady state | `viz.compute_stft` 30s@48k ≈ **50 ms** on `librosa`/`scipy` backends | Spectrogram of a view window computes **synchronously** on the UI thread. |
-| STFT cost follows the column count, not the file length | any window of a **1 h** recording at a 3000-column budget ≈ **10–50 ms** | The view renders **only the visible window** at screen resolution (`services.render_spectrogram`), never a whole-file spectrogram. |
+| STFT is fast at steady state | `viz.compute_stft` 30s@48k ≈ **50 ms** on 0.2.0, **7 ms** on 0.5.3 (`librosa` backend) | Spectrogram of a view window computes **synchronously** on the UI thread. |
+| STFT cost follows the column count, not the file length | any window of a **1 h** recording at a 3000-column budget ≈ **10–50 ms** (0.5.3: 10 ms for 30 s, 23 ms for the whole hour) | The view renders **only the visible window** at screen resolution (`services.render_spectrogram`), never a whole-file spectrogram. |
 | `compute_measurements` takes a path and decodes the whole file per call | one call per annotation, each a full decode | `services.measurements` writes each annotation's clip to a temp WAV and measures that (cost follows the clip). Upstream wish: a samples-based entry point. |
-| `predict_file` builds a new `ASTInference` per call | model load ≈ seconds each | `services.identify` constructs one engine per run and calls `predict_topk` per clip. |
+| `predict_file` builds a new `ASTInference` per call, and ranks no classes (`top_k=0`) | model load ≈ seconds each | `services.identify` constructs one engine per run and calls `predict_topk` per clip. Anything that shows ranked classes calls `predict_topk`, not `predict_file`. |
 | AST prediction needs fixes newer than bioamla 0.2.3 | on 0.2.3, `ASTInference` fails for checkpoints without `preprocessor_config.json` (incl. `bioamla/scp-frogs`), on Apple Silicon (device mismatch), and wherever torchcodec cannot load FFmpeg | Fixed in bioamla after 0.2.3; MagPy requires bioamla 0.5.0 or newer, which has the fixes. |
-| `backend="auto"` triggers torch init | first call ≈ **18 s** (torch warmup + GPU) | Services **pin `backend="librosa"`** for interactive rendering; keep `auto`/`torch` off the interactive path. |
-| `bioamla.ml` imports lazily | `import bioamla.ml` ≈ **0.01 s**; torch loads only on first ML call | ML stays cheap to reference; do heavy work in a worker; lazy-import ML submodules at screen activation. |
+| `backend="auto"` triggers torch init | first call ≈ **18 s** on 0.2.0 (torch warmup + GPU), 0.6 s on 0.5.3. bioamla has only `librosa` and `torch` backends: any other name (`"scipy"`, a typo) is silently treated as `"auto"`, which imports torch | Services **pin `backend="librosa"`** for interactive rendering (it never loads torch); keep `auto`/`torch` off the interactive path. |
+| `bioamla.ml` imports lazily | `import bioamla.ml` ≈ **0.01 s** on 0.2.0, 0.07 s on 0.5.3; torch loads only on first ML call | ML stays cheap to reference; do heavy work in a worker; lazy-import ML submodules at screen activation. |
 | `AudioPlayer` callbacks fire on the audio thread | `play/pause/stop/seek/position/state`; non-blocking `play()`; `on_position_change`/`on_complete` callbacks run on sounddevice's stream thread | Don't use those callbacks for UI. Wrap in a `QObject` + `QTimer` that **polls** `position`/`state` on the UI thread and emits `positionChanged`/`stateChanged`. |
-| Long ops expose progress, not cancel | `batch_*`/`train_ast`/downloads take `on_progress(done,total)` + `max_workers`; **no** `should_cancel` | Worker maps `on_progress`→signal; **cancellation is cooperative** (raise inside the callback at item boundaries). Ops without progress can't be cancelled mid-flight. |
+| Long ops expose progress, not cancel | `batch_*`/`train_ast`/downloads take `on_progress(done,total)` + `max_workers`; **no** `should_cancel`. On 0.5.3 every `batch_*` runner MagPy uses (and `cluster_batch_files`) takes `on_progress` and lets an exception raised in it through | Worker maps `on_progress`→signal; **cancellation is cooperative** (raise inside the callback at item boundaries). Ops without progress can't be cancelled mid-flight. |
 
 **Threading threshold:** thread the `batch_*` functions, ML inference/training,
 and catalog downloads (all already have `on_progress`/`max_workers`), plus
@@ -90,7 +95,9 @@ possibly long-file loads. Do **not** thread per-view-window spectrogram/indices.
   committed-annotation distinction that bioamla's frozen dataclass won't carry.
   *(Model not built yet — lands with the annotation slice.)*
 - **Project = Workspace, MagPy-owned, workspace-always** (decided; built).
-  bioamla 0.2.0 has no `project` module, so MagPy owns the concept. A **Workspace**
+  bioamla 0.2.0 had no `project` module, so MagPy owns the concept. (bioamla 0.5
+  has `bioamla.workspace`, a `.bioamla/` project format; MagPy keeps its own
+  `.magpy/` bundle until it adopts that format.) A **Workspace**
   is a `.magpy/` **directory bundle** (`services.workspace_io`: `workspace.json`
   manifest + `annotations/`, `imported/`, `datasets/`, `models/`). The app is
   *always* in a workspace — it reopens the last-used bundle, or auto-creates a
