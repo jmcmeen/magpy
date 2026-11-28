@@ -243,10 +243,12 @@ possibly long-file loads. Do **not** thread per-view-window spectrogram/indices.
   asymmetries. The crash-trap is contained by truthful `supports_progress`/
   `supports_max_workers` flags: `with_progress` is gated on the flag and
   `max_workers` is only ever a form field for ops whose function accepts it, so an
-  unsupported kwarg can't be forwarded. For the three ops bioamla doesn't instrument
-  (info/index/segment) the adapter loops per file and emits `on_progress` itself —
-  giving a determinate bar *and* cooperative cancel where there was neither. Returns
-  (`BatchResult`/stats-dict/loop) normalise to one `BatchOutcome`. The config-driven
+  unsupported kwarg can't be forwarded. Since bioamla 0.5 every op reports progress
+  (info/index/segment through `batch_info_files`/`batch_index_files`/
+  `batch_segment_files`, which replaced MagPy's own per-file loop; detect and
+  cluster take `on_progress` too), so every op gets a determinate bar and
+  cooperative cancel. Returns (`BatchResult`/stats-dict) normalise to one
+  `BatchOutcome`. The config-driven
   `BatchScreen` builds its form from `BatchParam` specs, runs through the `Worker`
   (**first real use of the progress + cancel path**), and can link outputs into the
   workspace. CSV-metadata mode is deferred. The audio ops are **run for real** on

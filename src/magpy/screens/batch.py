@@ -59,6 +59,7 @@ class BatchScreen(BaseScreen):
         self._worker: Worker | None = None
         self._field_widgets: dict[str, object] = {}
         self._last_output: Path | None = None
+        self._cancel_requested = False
         super().__init__(parent)
 
     @property
@@ -216,6 +217,9 @@ class BatchScreen(BaseScreen):
             return
         self._last_output = Path(output_dir) if output_dir else None
         self._link_button.setEnabled(False)
+        # Clear the last run's report, or a cancelled run would leave it on screen.
+        self._results.setPlainText(f"Running {spec.label}…")
+        self._cancel_requested = False
 
         params = self._collect_params()
         self._set_running(True, spec)
@@ -238,6 +242,7 @@ class BatchScreen(BaseScreen):
     def _cancel(self) -> None:
         if self._worker is not None:
             self._worker.cancel()
+            self._cancel_requested = True
             self._results.append("\nCancelling at next file…")
 
     def _on_progress(self, done: int, total: int) -> None:
@@ -245,7 +250,11 @@ class BatchScreen(BaseScreen):
         self._progress.setValue(done)
 
     def _on_result(self, outcome) -> None:
-        lines = [
+        lines = []
+        if self._cancel_requested:
+            # Cancel lands at the next file; a run past its last file finishes anyway.
+            lines.append("Finished before it could be cancelled.\n")
+        lines += [
             f"Operation: {outcome.op}",
             f"Files: {outcome.total}   ok: {outcome.successful}   failed: {outcome.failed}",
         ]

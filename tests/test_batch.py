@@ -1,8 +1,8 @@
 """Tests for the batch service seam.
 
-The audio batch ops are fully exercisable on synthetic wavs, so these run them
-for real and assert outputs. Model/cluster ops (need downloads / .npy) are only
-checked for spec wiring, matching the verifiability boundary.
+The audio batch ops are fully exercisable on synthetic wavs, and cluster on
+synthetic .npy embeddings, so these run them for real and assert outputs. Model
+ops (need downloads) are only checked for spec wiring.
 """
 
 from __future__ import annotations
@@ -62,7 +62,7 @@ def test_max_workers_only_on_supporting_ops():
         assert has_workers_field == op.supports_max_workers, op.key
 
 
-def test_progress_synthesized_for_loop_ops(audio_dir, tmp_path):
+def test_index_reports_progress(audio_dir, tmp_path):
     ticks = []
     out = tmp_path / "out"
     outcome = run_batch_op(
@@ -71,7 +71,44 @@ def test_progress_synthesized_for_loop_ops(audio_dir, tmp_path):
     assert isinstance(outcome, BatchOutcome)
     assert outcome.total == 3 and outcome.successful == 3
     assert ticks and ticks[-1] == (3, 3)
-    assert (out / "indices.csv").exists()
+    header = (out / "indices.csv").read_text().splitlines()[0].split(",")
+    assert {"aci", "adi", "aei", "bio", "ndsi", "h_spectral", "h_temporal"} <= set(header)
+
+
+def test_info_writes_csv(audio_dir, tmp_path):
+    out = tmp_path / "info"
+    outcome = run_batch_op("audio_info", audio_dir, out, {"max_workers": 2})
+    assert outcome.successful == 3
+    assert outcome.output_files == [str(out / "audio_info.csv")]
+    rows = (out / "audio_info.csv").read_text().splitlines()
+    assert len(rows) == 4  # header + one row per file
+
+
+def test_segment_names_clips_and_fails_short_files(audio_dir, tmp_path):
+    out = tmp_path / "seg"
+    outcome = run_batch_op("audio_segment", audio_dir, out, {"duration": 0.4, "overlap": 0.0})
+    assert outcome.total == 3 and outcome.successful == 3
+    # 1 s files in 0.4 s clips: two full clips each, the short tail left out.
+    assert sorted(p.name for p in out.glob("tone0_*")) == ["tone0_seg0000.wav", "tone0_seg0001.wav"]
+    too_long = run_batch_op("audio_segment", audio_dir, tmp_path / "seg2", {"duration": 2.0})
+    assert too_long.failed == 3 and too_long.errors
+
+
+class _Cancelled(Exception):
+    pass
+
+
+@pytest.mark.parametrize("op_key", ["audio_info", "index", "audio_segment"])
+def test_raising_from_progress_cancels(op_key, audio_dir, tmp_path):
+    # The Worker cancels by raising from on_progress; bioamla must let it through.
+    def cancel_after_first(done, total):
+        if done >= 1:
+            raise _Cancelled
+
+    with pytest.raises(_Cancelled):
+        run_batch_op(
+            op_key, audio_dir, tmp_path / "c", {"duration": 0.4}, on_progress=cancel_after_first
+        )
 
 
 def test_resample_writes_outputs(audio_dir, tmp_path):
@@ -89,20 +126,40 @@ def test_filter_requires_a_cutoff(audio_dir, tmp_path):
         run_batch_op("audio_filter", audio_dir, tmp_path / "f", {"order": 5})
 
 
-def test_detect_runs_without_progress_kwarg(audio_dir, tmp_path):
-    # detect has max_workers but NOT on_progress; forwarding on_progress would TypeError.
+def test_detect_reports_progress_and_output(audio_dir, tmp_path):
+    ticks = []
     out = tmp_path / "d"
     outcome = run_batch_op(
         "detect_energy",
         audio_dir,
         out,
         {"low_freq": 500.0, "high_freq": 5000.0, "threshold_db": -30.0, "max_workers": 1},
+        on_progress=lambda d, t: ticks.append((d, t)),
     )
     assert outcome.total == 3
+    assert ticks and ticks[-1] == (3, 3)
     # Reports the real output (detections_<method>.json from metadata), not the
     # input paths bioamla leaves in BatchResult.output_files.
     assert outcome.output_files and outcome.output_files[0].endswith("detections_energy.json")
     assert "detections" in outcome.message
+
+
+def test_cluster_reports_progress(tmp_path):
+    emb = tmp_path / "emb"
+    emb.mkdir()
+    rng = np.random.default_rng(0)
+    for i in range(8):
+        np.save(emb / f"e{i}.npy", rng.normal(i // 4 * 5, 1, 8).astype("float32"))
+    ticks = []
+    outcome = run_batch_op(
+        "cluster",
+        emb,
+        tmp_path / "cl",
+        {"method": "kmeans", "n_clusters": 2},
+        on_progress=lambda d, t: ticks.append((d, t)),
+    )
+    assert outcome.successful == 8
+    assert ticks and ticks[-1] == (8, 8)
 
 
 def test_unknown_op_raises():

@@ -10,28 +10,26 @@ fan-out; the CSV-metadata mode the CLI also supports is deferred.
 Two things make this layer non-trivial, and both are handled per-op rather than
 generically (a generic dispatcher would crash on the asymmetries):
 
-* **Signature asymmetry.** Only some bioamla batch functions accept
-  ``on_progress(done,total)`` and/or ``max_workers``; forwarding either to a
+* **Signature asymmetry.** Not every bioamla batch function accepts
+  ``on_progress(done,total)`` and ``max_workers`` (cluster takes no
+  ``max_workers``, visualize no ``max_workers`` here); forwarding either to a
   function that doesn't take it is a ``TypeError`` that kills the run. So each op
   declares ``supports_progress``/``supports_max_workers`` truthfully, the caller
   gates ``with_progress`` on it, and ``max_workers`` is only ever a form field
   for ops whose function accepts it.
-* **Heterogeneous returns.** bioamla returns ``BatchResult`` for some ops, a stats
-  ``dict`` for visualize, and nothing useful for the per-file loops. Every adapter
-  normalises to one MagPy-owned :class:`BatchOutcome`.
+* **Heterogeneous returns.** bioamla returns ``BatchResult`` for most ops and a
+  stats ``dict`` for visualize. Every adapter normalises to one MagPy-owned
+  :class:`BatchOutcome`.
 
-For the three ops bioamla does not instrument (info/index/segment) we discover the
-files and loop ourselves, calling ``on_progress`` per file -- which yields a
-determinate progress bar *and* cooperative cancellation (the injected callback
-raises at the next file boundary) for ops that otherwise had neither.
+Cancellation is cooperative: the Worker's injected ``on_progress`` raises, and
+bioamla's batch runners let that exception through at the next file boundary.
 """
 
 from __future__ import annotations
 
-import csv
 import json
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, field, is_dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -39,25 +37,23 @@ from typing import Any
 from bioamla.audio import (
     bandpass_filter,
     batch_convert_files,
+    batch_info_files,
     batch_resample_files,
+    batch_segment_files,
     batch_transform_files,
-    get_audio_info,
     highpass_filter,
     lowpass_filter,
     normalize_loudness,
     peak_normalize,
-    segment_audio_file,
     spectral_denoise,
     trim_audio,
     trim_silence,
 )
 from bioamla.cluster import cluster_batch_files
 from bioamla.detect import batch_detect_dir
-from bioamla.indices import compute_indices_from_file
+from bioamla.indices import AVAILABLE_INDICES, batch_index_files
 from bioamla.ml import batch_embed_files, batch_predict_files
 from bioamla.viz import batch_generate_spectrograms
-
-from .audio_io import find_audio_files
 
 ProgressFn = Callable[[int, int], None] | None
 
@@ -114,10 +110,6 @@ class BatchOutcome:
 
 
 # --- helpers ----------------------------------------------------------------
-def _discover(input_dir: str | Path, recursive: bool) -> list[Path]:
-    return find_audio_files(input_dir, recursive=recursive)
-
-
 def _errs(raw: Any) -> list[str]:
     """Coerce a bioamla errors collection into display strings (capped)."""
     if not raw:
@@ -229,7 +221,7 @@ def _run_resample(input_dir, output_dir, params, on_progress) -> BatchOutcome:
     return _from_batch_result("resample", output_dir, result)
 
 
-# --- detect (max_workers yes, on_progress no) -------------------------------
+# --- detect -----------------------------------------------------------------
 _DETECT_RESERVED = {"recursive", "max_workers"}
 
 
@@ -241,6 +233,7 @@ def _run_detect(method: str, input_dir, output_dir, params, on_progress) -> Batc
         method=method,
         recursive=_coerce_recursive(params),
         max_workers=_coerce_workers(params),
+        on_progress=on_progress,
         **detector_params,
     )
     outcome = _from_batch_result(f"detect:{method}", output_dir, result)
@@ -263,97 +256,42 @@ def _run_detect(method: str, input_dir, output_dir, params, on_progress) -> Batc
     )
 
 
-# --- per-file loops (info / index / segment): synth progress + cancel -------
-def _write_csv(path: Path, rows: list[dict]) -> None:
-    if not rows:
-        return
-    fieldnames: list[str] = []
-    for row in rows:
-        for k in row:
-            if k not in fieldnames:
-                fieldnames.append(k)
-    with path.open("w", newline="", encoding="utf-8") as fh:
-        writer = csv.DictWriter(fh, fieldnames=fieldnames)
-        writer.writeheader()
-        writer.writerows(rows)
-
-
-def _loop(op: str, input_dir, output_dir, params, on_progress, per_file, csv_name=None):
-    """Run ``per_file(path) -> dict | None`` over discovered files with progress."""
-    files = _discover(input_dir, _coerce_recursive(params))
-    total = len(files)
-    rows: list[dict] = []
-    errors: list[str] = []
-    successful = 0
-    for i, f in enumerate(files):
-        try:
-            row = per_file(f)
-            if row is not None:
-                rows.append(row)
-            successful += 1
-        except Exception as exc:  # noqa: BLE001 - collect, keep going
-            errors.append(f"{f.name}: {exc}")
-        if on_progress is not None:
-            on_progress(i + 1, total)  # raises Cancelled on cancel (Worker callback)
-    out_files: list[str] = []
-    if csv_name and rows:
-        out_path = Path(output_dir) / csv_name
-        Path(output_dir).mkdir(parents=True, exist_ok=True)
-        _write_csv(out_path, rows)
-        out_files = [str(out_path)]
-    return BatchOutcome(
-        op=op,
-        total=total,
-        successful=successful,
-        failed=len(errors),
-        output_dir=str(output_dir),
-        output_files=out_files,
-        errors=errors,
-        message=f"{successful}/{total} ok, {len(errors)} failed",
-    )
-
-
-def _row_for(obj: Any, extra: dict | None = None) -> dict:
-    base = (
-        asdict(obj)
-        if is_dataclass(obj)
-        else dict(obj)
-        if isinstance(obj, dict)
-        else {"value": str(obj)}
-    )
-    if extra:
-        base = {**extra, **base}
-    return base
-
-
+# --- info / index / segment ---------------------------------------------------
 def _run_info(input_dir, output_dir, params, on_progress) -> BatchOutcome:
-    def per_file(f: Path) -> dict:
-        return _row_for(get_audio_info(str(f)), {"file_name": f.name})
-
-    return _loop(
-        "audio info", input_dir, output_dir, params, on_progress, per_file, "audio_info.csv"
+    result = batch_info_files(
+        str(input_dir),
+        str(output_dir),
+        recursive=_coerce_recursive(params),
+        max_workers=_coerce_workers(params),
+        on_progress=on_progress,
     )
+    return _from_batch_result("audio info", output_dir, result)
 
 
 def _run_index(input_dir, output_dir, params, on_progress) -> BatchOutcome:
-    def per_file(f: Path) -> dict:
-        return _row_for(compute_indices_from_file(str(f)), {"file_name": f.name})
-
-    return _loop("index", input_dir, output_dir, params, on_progress, per_file, "indices.csv")
+    result = batch_index_files(
+        str(input_dir),
+        str(output_dir),
+        # bioamla leaves the entropies out unless they are asked for by name.
+        indices=list(AVAILABLE_INDICES),
+        recursive=_coerce_recursive(params),
+        max_workers=_coerce_workers(params),
+        on_progress=on_progress,
+    )
+    return _from_batch_result("index", output_dir, result)
 
 
 def _run_segment(input_dir, output_dir, params, on_progress) -> BatchOutcome:
-    duration = float(params["duration"])
-    overlap = float(params.get("overlap", 0.0))
-
-    def per_file(f: Path) -> None:
-        Path(output_dir).mkdir(parents=True, exist_ok=True)
-        segment_audio_file(
-            str(f), str(output_dir), duration=duration, overlap=overlap, prefix=f.stem
-        )
-        return None
-
-    return _loop("audio segment", input_dir, output_dir, params, on_progress, per_file)
+    result = batch_segment_files(
+        str(input_dir),
+        str(output_dir),
+        duration=float(params["duration"]),
+        overlap=float(params.get("overlap", 0.0)),
+        recursive=_coerce_recursive(params),
+        max_workers=_coerce_workers(params),
+        on_progress=on_progress,
+    )
+    return _from_batch_result("audio segment", output_dir, result)
 
 
 # --- visualize (on_progress yes, max_workers no) ----------------------------
@@ -435,7 +373,7 @@ def _run_embed(input_dir, output_dir, params, on_progress) -> BatchOutcome:
 
 
 def _run_cluster(input_dir, output_dir, params, on_progress) -> BatchOutcome:
-    # neither max_workers nor on_progress are accepted here.
+    # cluster_batch_files takes on_progress but not max_workers.
     result = cluster_batch_files(
         str(input_dir),
         str(output_dir),
@@ -444,6 +382,7 @@ def _run_cluster(input_dir, output_dir, params, on_progress) -> BatchOutcome:
         min_cluster_size=int(params.get("min_cluster_size", 5)),
         min_samples=int(params.get("min_samples", 3)),
         recursive=_coerce_recursive(params),
+        on_progress=on_progress,
     )
     return _from_batch_result("cluster", output_dir, result)
 
@@ -463,8 +402,9 @@ BATCH_OPS: tuple[BatchOpSpec, ...] = (
         "Audio",
         "Read duration/sample-rate/channels for every file into a CSV.",
         _run_info,
-        (_RECURSIVE,),
+        (_WORKERS, _RECURSIVE),
         supports_progress=True,
+        supports_max_workers=True,
         output_hint="audio_info.csv",
     ),
     BatchOpSpec(
@@ -597,9 +537,11 @@ BATCH_OPS: tuple[BatchOpSpec, ...] = (
         (
             BatchParam("duration", "Segment duration (s)", "float", 5.0, 0.1, 100000, 0.5, 2),
             BatchParam("overlap", "Overlap (s)", "float", 0.0, 0, 100000, 0.1, 2),
+            _WORKERS,
             _RECURSIVE,
         ),
         supports_progress=True,
+        supports_max_workers=True,
     ),
     BatchOpSpec(
         "audio_visualize",
@@ -629,6 +571,7 @@ BATCH_OPS: tuple[BatchOpSpec, ...] = (
             _WORKERS,
             _RECURSIVE,
         ),
+        supports_progress=True,
         supports_max_workers=True,
     ),
     BatchOpSpec(
@@ -647,6 +590,7 @@ BATCH_OPS: tuple[BatchOpSpec, ...] = (
             _WORKERS,
             _RECURSIVE,
         ),
+        supports_progress=True,
         supports_max_workers=True,
     ),
     BatchOpSpec(
@@ -661,6 +605,7 @@ BATCH_OPS: tuple[BatchOpSpec, ...] = (
             _WORKERS,
             _RECURSIVE,
         ),
+        supports_progress=True,
         supports_max_workers=True,
     ),
     BatchOpSpec(
@@ -678,6 +623,7 @@ BATCH_OPS: tuple[BatchOpSpec, ...] = (
             _WORKERS,
             _RECURSIVE,
         ),
+        supports_progress=True,
         supports_max_workers=True,
     ),
     BatchOpSpec(
@@ -686,8 +632,9 @@ BATCH_OPS: tuple[BatchOpSpec, ...] = (
         "Analyze",
         "Compute acoustic indices (ACI/ADI/AEI/BIO/NDSI/entropy) per file into a CSV.",
         _run_index,
-        (_RECURSIVE,),
+        (_WORKERS, _RECURSIVE),
         supports_progress=True,
+        supports_max_workers=True,
         output_hint="indices.csv",
     ),
     BatchOpSpec(
@@ -757,6 +704,7 @@ BATCH_OPS: tuple[BatchOpSpec, ...] = (
             BatchParam("min_samples", "Min samples", "int", 3, 1, 1000, 1, 0),
             _RECURSIVE,
         ),
+        supports_progress=True,
     ),
 )
 
