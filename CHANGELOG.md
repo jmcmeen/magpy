@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- Predict on the Training screen lists up to five most likely classes under "Top-k"; the list
+  was always empty because bioamla's `predict_file()` doesn't rank classes (#38).
+
 ## [0.2.0] - 2026-11-28
 
 ### Changed

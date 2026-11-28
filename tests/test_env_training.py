@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 
+import pytest
+
 from magpy.services import apply_to_environ, read_env, write_env
 from magpy.services import training as T
 
@@ -56,3 +58,46 @@ def test_run_training_disables_load_best_for_incompatible_strategies(monkeypatch
     # Incompatible: force False so TrainingArguments won't raise after the download.
     T.run_training("ds", "dir", {"eval_strategy": "no", "save_strategy": "epoch"})
     assert seen["load_best_model_at_end"] is False
+
+
+class _FakeEngine:
+    def __init__(self, model_path):
+        self.model_path = model_path
+        self.calls = []
+
+    def predict_topk(self, path, *, top_k):
+        self.calls.append((path, top_k))
+        return type(
+            "R",
+            (),
+            {
+                "predicted_label": "frog",
+                "confidence": 0.7,
+                "top_k_labels": ["frog", "bird", "insect"][:top_k],
+                "top_k_scores": [0.7, 0.2, 0.1][:top_k],
+            },
+        )()
+
+
+def test_predict_audio_returns_the_ranked_classes(monkeypatch, tmp_path):
+    # predict_file() ranks nothing, which left the Predict tab's top-k list empty.
+    engines = []
+
+    def make(model_path):
+        engines.append(_FakeEngine(model_path))
+        return engines[-1]
+
+    monkeypatch.setattr(T, "ASTInference", make)
+    wav = tmp_path / "a.wav"
+    wav.write_bytes(b"")
+    out = T.predict_audio(str(wav), "some/model", top_k=3)
+    assert engines[0].model_path == "some/model"
+    assert engines[0].calls == [(str(wav), 3)]
+    assert out.predicted_label == "frog"
+    assert out.top_k == [("frog", 0.7), ("bird", 0.2), ("insect", 0.1)]
+
+
+def test_predict_audio_missing_file_fails_before_loading_a_model(monkeypatch, tmp_path):
+    monkeypatch.setattr(T, "ASTInference", lambda **_: pytest.fail("model loaded"))
+    with pytest.raises(T.NotFoundError):
+        T.predict_audio(str(tmp_path / "missing.wav"))

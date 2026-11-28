@@ -11,8 +11,8 @@ Wraps three things into MagPy-owned DTOs:
   ``{training_dir}/logs``) is its real progress channel.
 * :func:`evaluate_model` -> ``bioamla.ml.evaluate_directory`` (accuracy/precision/
   recall/F1 over a labelled directory vs. a ground-truth CSV).
-* :func:`predict_audio` -> ``bioamla.ml.predict_file`` (top-k classification of one
-  file).
+* :func:`predict_audio` -> ``bioamla.ml.ASTInference.predict_topk`` (top-k
+  classification of one file).
 
 ``train_ast`` takes ~28 keyword-only args; MagPy exposes a curated, commonly-tuned
 subset via :data:`TRAIN_PARAMS` (reusing the generic :class:`BatchParam` form
@@ -28,12 +28,14 @@ the catalog network paths.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 # bioamla import is confined to the services layer.
+from bioamla.exceptions import NotFoundError
 from bioamla.ml import (
+    ASTInference,
     evaluate_directory,
     list_models,
-    predict_file,
     train_ast,
 )
 
@@ -166,11 +168,16 @@ def evaluate_model(
     )
 
 
-def predict_audio(filepath: str, model_path: str = "bioamla/scp-frogs") -> PredictOutcome:
+def predict_audio(
+    filepath: str, model_path: str = "bioamla/scp-frogs", *, top_k: int = 5
+) -> PredictOutcome:
     """Top-k classify one audio file with an AST model."""
-    r = predict_file(filepath, model_path=model_path)
-    labels = list(getattr(r, "top_k_labels", None) or [])
-    scores = list(getattr(r, "top_k_scores", None) or [])
+    if not Path(filepath).exists():  # fail before loading the model
+        raise NotFoundError(f"Audio file not found: {filepath}")
+    # bioamla's predict_file() ranks nothing (its top_k is 0), so ask for the ranking.
+    r = ASTInference(model_path=model_path).predict_topk(filepath, top_k=top_k)
+    labels = list(r.top_k_labels or [])
+    scores = [float(s) for s in (r.top_k_scores or [])]
     return PredictOutcome(
         predicted_label=str(getattr(r, "predicted_label", "")),
         confidence=float(getattr(r, "confidence", 0.0) or 0.0),
