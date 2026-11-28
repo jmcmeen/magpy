@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## What this is
 
 MagPy is a **PyQt6 GUI wrapper around the `bioamla` library** (built against the
-bioamla 0.2.x API; requires >= 0.2.3). bioamla owns the bioacoustics domain;
+bioamla 0.5 API; requires `bioamla[all]>=0.5.0`). bioamla owns the bioacoustics domain;
 MagPy owns the GUI and the mutable state a functional library can't hold.
 **Read `ARCHITECTURE.md`** — it is the source of truth for layering, the verified
 bioamla findings, and the open decisions. This file is the short version.
@@ -31,7 +31,7 @@ make help      # list targets
 ```
 
 `uv run python -m magpy [file]` also launches the GUI. Run a single test with
-`uv run pytest tests/test_x.py::test_y`. Python is `>=3.10`; env interpreter may
+`uv run pytest tests/test_x.py::test_y`. Python is `>=3.11`; env interpreter may
 be newer — uv provisions per `requires-python`.
 
 ## Dependency philosophy (enforced in pyproject.toml)
@@ -41,8 +41,9 @@ Runtime deps are deliberately minimal: **`bioamla` + the Qt stack (`PyQt6`,
 Everything else — scipy, librosa, soundfile, pandas, matplotlib, the torch/
 transformers ML stack, sounddevice — arrives **transitively via bioamla** and is
 not declared here. Before adding a dependency, check it isn't already transitive.
-bioamla pulls the full ML stack unconditionally (~200 packages; no `[ml]` extra),
-so referencing ML is cheap but heavy work must be threaded.
+bioamla splits these into extras; MagPy uses every domain, so it depends on
+`bioamla[all]` (the full ML stack, ~200 packages). Referencing ML is cheap but
+heavy work must be threaded.
 
 **Push-to-bioamla:** if you need true bioacoustics-domain functionality, add it
 to bioamla, not MagPy. MagPy contains only GUI/interaction concerns.

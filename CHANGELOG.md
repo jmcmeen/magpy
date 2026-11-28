@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- **Requires bioamla 0.5.0 or newer, installed with all its extras** (`bioamla[all]`).
+  Since 0.3.0 a plain `bioamla` install leaves out librosa, torch, matplotlib and the rest,
+  which MagPy needs for every screen. The augmentation settings on the Batch screen use
+  bioamla's renamed `WaveformAugmentationConfig` (#15).
+- **Behavior change:** batch segmenting follows bioamla 0.5: clips are named
+  `<file>_seg0000.wav`, every clip is exactly the chosen duration with a shorter last clip
+  left out, and a file shorter than one clip is reported as failed. Batch conversion and
+  resampling keep a stereo file stereo instead of downmixing it.
+- **Behavior change:** each entry in the `predictions.json` that Batch → Models predict writes
+  has `top` (a list of `{label, confidence}`, best first) and `margin` (top-1 minus top-2)
+  instead of `top_k_labels` and `top_k_scores`, and a file below Min confidence is left out
+  of the file (still counted as processed). Batch embed mirrors the input's subfolders under
+  the output folder.
+- **Requires Python 3.11 or newer**, as bioamla 0.5 does. Python 3.10 is no longer tested.
+
 ## [0.1.6] - 2026-10-10
 
 ### Added

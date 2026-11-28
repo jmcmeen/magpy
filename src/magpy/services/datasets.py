@@ -22,7 +22,7 @@ from typing import Any
 
 # bioamla import is confined to the services layer.
 from bioamla.datasets import (
-    AugmentationConfig,
+    WaveformAugmentationConfig,
     batch_augment,
     build_manifest_from_metadata,
     extract_labeled_dataset,
@@ -138,7 +138,7 @@ def merge(
     )
 
 
-# Augmentation knobs surfaced in the UI (subset of AugmentationConfig). Each
+# Augmentation knobs surfaced in the UI (subset of WaveformAugmentationConfig). Each
 # transform is a toggle plus its range; `multiply` makes N augmented copies.
 AUGMENT_PARAMS: tuple[BatchParam, ...] = (
     BatchParam("add_noise", "Add noise", "bool", False),
@@ -161,7 +161,7 @@ AUGMENT_PARAMS: tuple[BatchParam, ...] = (
 def augment(
     input_dir: str, output_dir: str, params: dict, *, recursive: bool = True
 ) -> DatasetOutcome:
-    cfg = AugmentationConfig(
+    cfg = WaveformAugmentationConfig(
         add_noise=bool(params.get("add_noise", False)),
         noise_min_snr=float(params.get("noise_min_snr", 3.0)),
         noise_max_snr=float(params.get("noise_max_snr", 30.0)),

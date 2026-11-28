@@ -62,7 +62,7 @@ machine-learning library that does the analysis underneath.
 
 ## Install
 
-MagPy needs Python 3.10 or newer and [uv](https://docs.astral.sh/uv/).
+MagPy needs Python 3.11 or newer and [uv](https://docs.astral.sh/uv/).
 
 ```sh
 git clone https://github.com/jmcmeen/magpy.git

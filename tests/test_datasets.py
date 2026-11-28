@@ -10,6 +10,7 @@ import soundfile as sf
 
 from magpy.services import (
     DatasetOutcome,
+    augment,
     dataset_stats,
     extract_clips,
     merge,
@@ -54,3 +55,24 @@ def test_merge_requires_two_datasets(annotated_source, tmp_path):
     extract_clips(str(annotated_source), str(out))
     with pytest.raises(ValueError):
         merge([str(out)], str(tmp_path / "merged"))  # only one -> error
+
+
+def test_augment_writes_copies(annotated_source, tmp_path):
+    out = tmp_path / "aug"
+    outcome = augment(
+        str(annotated_source),
+        str(out),
+        {
+            "gain": True,
+            "gain_min_db": -3.0,
+            "gain_max_db": 3.0,
+            "sample_rate": 22050,
+            "multiply": 2,
+        },
+    )
+    assert outcome.op == "augment"
+    assert outcome.details.get("files_processed") == 2
+    assert outcome.details.get("files_created") == 4
+    outputs = list(out.rglob("*.wav"))
+    assert len(outputs) == 4  # two copies of each recording
+    assert all(sf.info(p).samplerate == 22050 for p in outputs)
