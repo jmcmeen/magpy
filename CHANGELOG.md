@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-28
+
 ### Changed
 
 - **Every Batch operation shows progress and can be cancelled between files.** Detect and
