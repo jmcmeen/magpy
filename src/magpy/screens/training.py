@@ -11,7 +11,7 @@ Three tabs over :mod:`magpy.services.training` (bioamla's ``models ast`` group):
   could not be honoured). TensorBoard under ``<training dir>/logs`` is the real
   progress view.
 * **Evaluate** -- ``evaluate_directory``: metrics vs. a ground-truth CSV.
-* **Predict** -- ``predict_file``: top-k classification of a single file.
+* **Predict** -- ``predict_audio``: top-k classification of a single file.
 
 All three run off-thread through a :class:`~magpy.workers.Worker`. The screen
 binds to the Workspace only for sensible default paths. No bioamla imports.
