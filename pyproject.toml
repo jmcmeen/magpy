@@ -7,7 +7,7 @@ name = "magpy-gui"
 dynamic = ["version"]
 description = "MagPy Bioacoustics"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [
@@ -18,7 +18,6 @@ classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -30,12 +29,12 @@ classifiers = [
 # bioamla (the analysis engine) plus the Qt stack and the array lib we touch
 # directly. The rest of the audio-domain stack (scipy, librosa, soundfile, pandas,
 # matplotlib) and the ML stack (torch, transformers, ...) arrive transitively via
-# bioamla 0.2.0 and are NOT declared here -- bioamla pulls them in unconditionally
-# (no [ml] extra exists). Playback also goes through bioamla (audio.AudioPlayer),
-# so sounddevice is transitive too. numpy is declared because services/widgets
-# pass arrays around directly. This list grows as the wrapper adds real imports.
+# bioamla and are NOT declared here. Since 0.3.0 bioamla splits them into extras,
+# and MagPy uses every domain, so it depends on bioamla[all]. Playback also goes
+# through bioamla (audio.AudioPlayer, sounddevice from the audio extra). numpy is
+# declared because services/widgets pass arrays around directly.
 dependencies = [
-    "bioamla>=0.2.3",
+    "bioamla[all]>=0.5.0",
     "PyQt6>=6.11.0",
     "pyqtgraph>=0.13.0",
     "numpy>=1.24.0",
@@ -69,7 +68,7 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 
 [tool.ruff]
-target-version = "py310"
+target-version = "py311"
 line-length = 100
 src = ["src", "tests"]
 

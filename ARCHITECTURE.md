@@ -71,7 +71,7 @@ These were measured before the seam was designed; re-verify if bioamla changes.
 | STFT cost follows the column count, not the file length | any window of a **1 h** recording at a 3000-column budget ≈ **10–50 ms** | The view renders **only the visible window** at screen resolution (`services.render_spectrogram`), never a whole-file spectrogram. |
 | `compute_measurements` takes a path and decodes the whole file per call | one call per annotation, each a full decode | `services.measurements` writes each annotation's clip to a temp WAV and measures that (cost follows the clip). Upstream wish: a samples-based entry point. |
 | `predict_file` builds a new `ASTInference` per call | model load ≈ seconds each | `services.identify` constructs one engine per run and calls `predict_topk` per clip. |
-| AST prediction needs fixes newer than bioamla 0.2.3 | on 0.2.3, `ASTInference` fails for checkpoints without `preprocessor_config.json` (incl. `bioamla/scp-frogs`), on Apple Silicon (device mismatch), and wherever torchcodec cannot load FFmpeg | Fixed in bioamla after 0.2.3. Until that release is installed, Identify and Training → Predict surface bioamla's error rather than a result. |
+| AST prediction needs fixes newer than bioamla 0.2.3 | on 0.2.3, `ASTInference` fails for checkpoints without `preprocessor_config.json` (incl. `bioamla/scp-frogs`), on Apple Silicon (device mismatch), and wherever torchcodec cannot load FFmpeg | Fixed in bioamla after 0.2.3; MagPy requires bioamla 0.5.0 or newer, which has the fixes. |
 | `backend="auto"` triggers torch init | first call ≈ **18 s** (torch warmup + GPU) | Services **pin `backend="librosa"`** for interactive rendering; keep `auto`/`torch` off the interactive path. |
 | `bioamla.ml` imports lazily | `import bioamla.ml` ≈ **0.01 s**; torch loads only on first ML call | ML stays cheap to reference; do heavy work in a worker; lazy-import ML submodules at screen activation. |
 | `AudioPlayer` callbacks fire on the audio thread | `play/pause/stop/seek/position/state`; non-blocking `play()`; `on_position_change`/`on_complete` callbacks run on sounddevice's stream thread | Don't use those callbacks for UI. Wrap in a `QObject` + `QTimer` that **polls** `position`/`state` on the UI thread and emits `positionChanged`/`stateChanged`. |
@@ -243,10 +243,12 @@ possibly long-file loads. Do **not** thread per-view-window spectrogram/indices.
   asymmetries. The crash-trap is contained by truthful `supports_progress`/
   `supports_max_workers` flags: `with_progress` is gated on the flag and
   `max_workers` is only ever a form field for ops whose function accepts it, so an
-  unsupported kwarg can't be forwarded. For the three ops bioamla doesn't instrument
-  (info/index/segment) the adapter loops per file and emits `on_progress` itself —
-  giving a determinate bar *and* cooperative cancel where there was neither. Returns
-  (`BatchResult`/stats-dict/loop) normalise to one `BatchOutcome`. The config-driven
+  unsupported kwarg can't be forwarded. Since bioamla 0.5 every op reports progress
+  (info/index/segment through `batch_info_files`/`batch_index_files`/
+  `batch_segment_files`, which replaced MagPy's own per-file loop; detect and
+  cluster take `on_progress` too), so every op gets a determinate bar and
+  cooperative cancel. Returns (`BatchResult`/stats-dict) normalise to one
+  `BatchOutcome`. The config-driven
   `BatchScreen` builds its form from `BatchParam` specs, runs through the `Worker`
   (**first real use of the progress + cancel path**), and can link outputs into the
   workspace. CSV-metadata mode is deferred. The audio ops are **run for real** on

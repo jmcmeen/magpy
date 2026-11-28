@@ -6,6 +6,39 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- **Every Batch operation shows progress and can be cancelled between files.** Detect and
+  cluster used to run with a busy bar and no Cancel button. Audio info, segment and acoustic
+  indices now run through bioamla's own batch functions instead of MagPy's per-file loop, and
+  gain a "Parallel workers" field (#13). A Cancel that comes after the last file (cluster's
+  clustering step, say) can't stop the run; the report then says it finished first.
+- **Behavior change:** the CSVs from Batch audio info and acoustic indices are bioamla's.
+  `audio_info.csv` names each file by its full path and drops `bit_depth` and `subtype`;
+  `indices.csv` names its first column `filepath` (full path) instead of `file_name`, and adds
+  `success` and `error` columns with a row for each file that failed. Batch segment mirrors
+  the input's subfolders, so same-named files in different subfolders no longer overwrite
+  each other's clips, and errors name files by their full path.
+- **Requires bioamla 0.5.0 or newer, installed with all its extras** (`bioamla[all]`).
+  Since 0.3.0 a plain `bioamla` install leaves out librosa, torch, matplotlib and the rest,
+  which MagPy needs for every screen. The augmentation settings on the Batch screen use
+  bioamla's renamed `WaveformAugmentationConfig` (#15).
+- **Behavior change:** batch segmenting follows bioamla 0.5: clips are named
+  `<file>_seg0000.wav`, every clip is exactly the chosen duration with a shorter last clip
+  left out, and a file shorter than one clip is reported as failed. Batch conversion and
+  resampling keep a stereo file stereo instead of downmixing it.
+- **Behavior change:** each entry in the `predictions.json` that Batch → Models predict writes
+  has `top` (a list of `{label, confidence}`, best first) and `margin` (top-1 minus top-2)
+  instead of `top_k_labels` and `top_k_scores`, and a file below Min confidence is left out
+  of the file (still counted as processed). Batch embed mirrors the input's subfolders under
+  the output folder.
+- **Requires Python 3.11 or newer**, as bioamla 0.5 does. Python 3.10 is no longer tested.
+
+### Fixed
+
+- Cancelling a Batch run no longer leaves the previous run's report on screen: each run
+  clears it when it starts.
+
 ## [0.1.6] - 2026-10-10
 
 ### Added
