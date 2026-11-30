@@ -91,9 +91,3 @@ MVVM with a thin **services seam**. Layers under `src/magpy/`:
   run forever.
 - **`bioamla.core.*` / `bioamla.controllers` no longer exist.** The current API
   is flat: `bioamla.{audio,viz,indices,detect,datasets,ml,cluster,catalogs,batch,system}`.
-
-## legacy/
-
-`legacy/magpy/` is the previous generation, built on the removed bioamla API
-(`bioamla.controllers`, `core.*`). **It does not import and is out of the build
-path** — reference only, for mining UI ideas. Don't wire it into the new package.

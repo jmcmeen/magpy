@@ -7,8 +7,9 @@ machine-learning library that does the analysis underneath.
 
 ![The MagPy annotation screen: a spectrogram with labelled boxes drawn around calls, a waveform above it, and a selection table of measurements below](docs/images/annotate.png)
 
-> **Status: alpha.** MagPy is under active development and not yet on PyPI.
-> Install it from source (below). Expect rough edges and changes.
+> **Status: alpha.** MagPy is under active development. It is published on PyPI
+> as [`magpy-gui`](https://pypi.org/project/magpy-gui/). Expect rough edges and
+> changes.
 
 ## What you can do with it
 
@@ -62,7 +63,33 @@ machine-learning library that does the analysis underneath.
 
 ## Install
 
-MagPy needs Python 3.11 or newer and [uv](https://docs.astral.sh/uv/).
+MagPy needs Python 3.11 or newer. It is published on PyPI as `magpy-gui`
+and installs a `magpy-gui` command.
+
+With [uv](https://docs.astral.sh/uv/) (recommended), as a standalone app:
+
+```sh
+uv tool install magpy-gui
+magpy-gui                 # launch MagPy
+magpy-gui owl.wav         # launch with a recording open
+```
+
+Or with pip, into a virtual environment:
+
+```sh
+python -m venv .venv
+source .venv/bin/activate      # on Windows: .venv\Scripts\activate
+pip install magpy-gui
+magpy-gui
+```
+
+MagPy pulls in bioamla with all its extras, including PyTorch and the rest of
+the machine-learning stack, so the first install downloads a few gigabytes.
+
+### From source
+
+To run the latest development version, or to work on MagPy itself, you need
+[uv](https://docs.astral.sh/uv/):
 
 ```sh
 git clone https://github.com/jmcmeen/magpy.git

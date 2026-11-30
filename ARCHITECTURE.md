@@ -124,7 +124,7 @@ possibly long-file loads. Do **not** thread per-view-window spectrogram/indices.
 - **Push-to-bioamla principle:** if MagPy needs functionality that is true
   bioacoustics-domain logic, add it to bioamla, not here. MagPy only contains
   GUI/interaction concerns. Gaps/awkwardness in the bioamla API/CLI we hit while
-  building are logged in `bioamla_notes.md` (git-ignored) as the upstream queue.
+  building are filed as issues on [bioamla](https://github.com/jmcmeen/bioamla/issues).
 - **Workflow & CLI→screen mapping** (decided). The bioamla CLI groups map onto
   screens around one principle: **source audio is immutable; analysis derives
   metadata from it; editing produces *new* audio.** Editing commands take
@@ -139,7 +139,7 @@ possibly long-file loads. Do **not** thread per-view-window spectrogram/indices.
     the user promotes into the `AnnotationSet`) + `indices compute` (summary) and
     `indices temporal` (curve along the timeline). All keyed to the immutable
     artifact. (Legacy precedent: detections became selections tagged `source=` +
-    confidence — see `legacy/.../widgets/detection_results.py`; we keep them in a
+    confidence in the previous generation's detection results widget; we keep them in a
     separate candidate set rather than mixing tagged rows.)
   - **Datasets** — *the home of audio editing*: `audio trim/normalize/denoise/
     filter/gain/resample/pitch-shift/time-stretch/add-noise/segment/convert` +
@@ -179,7 +179,7 @@ possibly long-file loads. Do **not** thread per-view-window spectrogram/indices.
   theme (`theme.py`), and an AUDIO view hosting slices 1–3 with docks shown only
   on that view. All screens are pure Qt (no bioamla); ported close to verbatim,
   not rewritten. Verified headless. PyQt6 pinned to the newest (6.11.0).
-  Dropped for the first release (preserved in `legacy/`): the Pipeline/node-graph
+  Dropped for the first release: the Pipeline/node-graph
   editor, the AI Wizard, and the Queue view.
 - **Done — slice 5 (workspace, reworked to workspace-always):** `models.Workspace`
   is now manifest-backed (`.magpy/` bundle via `services.workspace_io`), holding
@@ -392,6 +392,3 @@ possibly long-file loads. Do **not** thread per-view-window spectrogram/indices.
   spectrogram-slice and selection-spectrum views, batch CSV-metadata mode, per-file
   audio editing on the Datasets screen (vs. Batch), point→file interaction on the
   Explore scatter, and subprocess-isolated training (killable, crash-isolated).
-- **Reference:** the previous generation is preserved under `legacy/magpy/`
-  (built on the removed `bioamla.controllers`/`core.*` API; does not import).
-  Mine it for UI ideas only.
