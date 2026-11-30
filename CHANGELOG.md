@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Security
+
+- Refresh `uv.lock` to versions that fix the open security advisories in transitive
+  dependencies: Pillow 13.0.0, GitPython 3.2.1, mlflow 3.18.0, sqlparse 0.6.1, filelock
+  4.3.2, cryptography 50.0.2, urllib3 2.8.0, anyio 4.14.2, certifi 2026.11.20, fsspec
+  2026.6.0, datasets 5.0.1, accelerate 1.16.0, graphql-core 3.2.14, Mako 1.4.3, msgpack
+  1.2.4, multidict 6.9.1 and Werkzeug 3.1.9 (#45). setuptools stays at 81.0.0 because
+  torch 2.12 requires `setuptools<82`.
+
 ## [0.2.1] - 2026-11-28
 
 ### Fixed
