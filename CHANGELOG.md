@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-11-30
+
 ### Removed
 
 - The Home screen's Acknowledgments panel, which only said "Coming soon"; About MagPy and
