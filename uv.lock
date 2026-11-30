@@ -3933,11 +3933,11 @@ wheels = [
 
 [[package]]
 name = "riffy"
-version = "0.3.10"
+version = "0.4.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/e3/18/18c3e4144aff353516c8b2661dcbf27c14b0549dcc9c3bc0c11dfebaefce/riffy-0.3.10.tar.gz", hash = "sha256:09417431bf5be3787f08436c148cbf5521c9db177495ed39cf2e4467610e7025", size = 57371, upload-time = "2026-10-31T06:42:41.246Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/41/76/08c3619621fd1c42f1c9dca921c26d7771c0c4be2bab37a05c4bc4cd4575/riffy-0.4.0.tar.gz", hash = "sha256:0f14983d5b5b423063a45bec8c948e9318af38c0b2cbc1a04adb39644a5ce489", size = 58233, upload-time = "2026-11-30T22:56:42.779Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/bb/e7/dc4ad2d2e16b353c1495842e197b164be0c828ac6d3608441ae0ad4ba3fb/riffy-0.3.10-py3-none-any.whl", hash = "sha256:62ca3cb5c2dc56f698a658bbfb79bb848e14edefb97ae024e35713b97deb89b3", size = 57832, upload-time = "2026-10-31T06:42:39.646Z" },
+    { url = "https://files.pythonhosted.org/packages/0f/a2/a5ba4c264c793ff495f4ba20d75c4c1c714ca545c7769dd2e9090daada73/riffy-0.4.0-py3-none-any.whl", hash = "sha256:33ad686a84332c2e3a23fb648a029db6733f800e960f2f44fd3fe32c6401b0f6", size = 58011, upload-time = "2026-11-30T22:56:41.509Z" },
 ]
 
 [[package]]

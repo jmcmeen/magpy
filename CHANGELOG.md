@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- Lock riffy 0.4.0 (#51).
+
 ## [0.2.4] - 2026-11-30
 
 ### Fixed
