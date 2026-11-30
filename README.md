@@ -86,6 +86,11 @@ magpy-gui
 MagPy pulls in bioamla with all its extras, including PyTorch and the rest of
 the machine-learning stack, so the first install downloads a few gigabytes.
 
+For formats other than WAV, FLAC, and OGG, and for the machine-learning features,
+bioamla also needs [FFmpeg](https://ffmpeg.org/) installed on your system. See
+bioamla's [system dependencies](https://github.com/jmcmeen/bioamla#system-dependencies)
+for the supported versions.
+
 ### From source
 
 To run the latest development version, or to work on MagPy itself, you need
@@ -98,11 +103,6 @@ make sync                 # create the environment and install everything
 make run                  # launch MagPy
 make run FILE=owl.wav     # launch with a recording open
 ```
-
-For formats other than WAV, FLAC, and OGG, and for the machine-learning features,
-bioamla also needs [FFmpeg](https://ffmpeg.org/) installed on your system. See
-bioamla's [system dependencies](https://github.com/jmcmeen/bioamla#system-dependencies)
-for the supported versions.
 
 ## Using the annotation screen
 
