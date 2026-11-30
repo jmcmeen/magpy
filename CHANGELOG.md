@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- The README's install instructions cover installing from PyPI (`uv tool install magpy-gui`
+  or `pip install magpy-gui`) instead of saying MagPy isn't published yet, and the docs no
+  longer point at a `legacy/` folder or a `bioamla_notes.md` file that aren't in the
+  repository (#46).
+
 ## [0.2.3] - 2026-11-30
 
 ### Removed
