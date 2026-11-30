@@ -4,7 +4,7 @@ Each screen is a self-contained pure-Qt view. Most are :class:`BaseScreen`
 subclasses; the audio screens (:class:`AudioAnnotationScreen`,
 :class:`IndicesScreen`) are ``QMainWindow``\\ s sharing a :class:`BaseAudioScreen`
 core so they can host their own docks. The honed navigation/layout was brought
-over largely verbatim; several views are still placeholders pending the rebuild.
+over largely verbatim.
 """
 
 from .annotation import AudioAnnotationScreen
@@ -23,7 +23,6 @@ from .explore import ExploreScreen
 from .home import HomeScreen
 from .huggingface import HuggingFaceScreen
 from .indices import IndicesScreen
-from .placeholder import PlaceholderScreen, coming_soon_card
 from .settings import SettingsScreen
 from .training import TrainingScreen
 
@@ -37,8 +36,6 @@ __all__ = [
     "BatchScreen",
     "ExploreScreen",
     "HuggingFaceScreen",
-    "PlaceholderScreen",
-    "coming_soon_card",
     "SettingsScreen",
     "CatalogScreen",
     "CatalogConfig",

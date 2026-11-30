@@ -299,8 +299,8 @@ possibly long-file loads. Do **not** thread per-view-window spectrogram/indices.
   `np.asarray`-coerced before `analyze_clusters_summary` (which does `labels >= 0`).
   Run for real on synthetic embeddings (+ unit tests); PCA/UMAP/t-SNE all work.
 - **All nav views are now real.** Hugging Face was the last placeholder; with
-  slice 17 every nav button lands on a working screen. `PlaceholderScreen` is no
-  longer wired into the shell (kept around for future stubs).
+  slice 17 every nav button lands on a working screen, and `PlaceholderScreen`
+  has been removed.
 - **Done — slice 15 (time-frequency box selection):** `SpectrogramView` gained a
   2-D `RectROI` selection (`start_box_selection`, key **B**) alongside the existing
   full-band time region (key **S**); `selection_bounds()` returns

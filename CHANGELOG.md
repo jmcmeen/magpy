@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Removed
+
+- The Home screen's Acknowledgments panel, which only said "Coming soon"; About MagPy and
+  Related Projects now share the row (#47).
+- The unused `PlaceholderScreen` and `coming_soon_card` from `magpy.screens`. Every nav
+  button has opened a real screen since the Hugging Face screen landed (#47).
+
 ## [0.2.2] - 2026-11-30
 
 ### Security
