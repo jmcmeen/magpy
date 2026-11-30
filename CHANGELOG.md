@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-11-30
+
 ### Fixed
 
 - The README's install instructions cover installing from PyPI (`uv tool install magpy-gui`
