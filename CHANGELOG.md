@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-11-30
+
 ### Security
 
 - Refresh `uv.lock` to versions that fix the open security advisories in transitive
