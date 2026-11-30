@@ -58,3 +58,15 @@ def test_home_navigate_signal_drives_the_shell(qapp):
     window = MainWindow()
     window._home_screen.navigate_requested.emit(ViewType.BATCH)
     assert window._current_view == ViewType.BATCH
+
+
+def test_home_screen_has_no_coming_soon_panels(qapp):
+    from PyQt6.QtWidgets import QLabel
+
+    from magpy.screens import HomeScreen
+
+    home = HomeScreen()
+    texts = [label.text() for label in home.findChildren(QLabel)]
+    assert "About MagPy" in texts
+    assert not any("coming soon" in text.lower() for text in texts)
+    assert "Acknowledgments" not in texts

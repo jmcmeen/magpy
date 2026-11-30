@@ -213,7 +213,7 @@ class HomeScreen(BaseScreen):
 
         main_layout.addStretch(1)
 
-        # Info cards: About / Related Projects / Acknowledgments, in one row.
+        # Info cards: About / Related Projects, in one row.
         info_layout = QHBoxLayout()
         info_layout.setSpacing(20)
         info_layout.addWidget(
@@ -234,7 +234,6 @@ class HomeScreen(BaseScreen):
                 "<b>Audacity</b> - open-source audio editor",
             )
         )
-        info_layout.addWidget(self._create_info_section("Acknowledgments", "Coming soon."))
         main_layout.addLayout(info_layout)
 
         # Footer: license + version on a single line.
